@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+bench/results/
+bench/results_*/
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.synctex.gz

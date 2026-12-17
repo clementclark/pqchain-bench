@@ -1,0 +1,176 @@
+{
+  "_comment": "Edit this file to change what is benchmarked and modelled. Values marked 'assumption' or 'check' should be verified and cited in the paper before submission.",
+  "benchmark": {
+    "message_bytes": 32,
+    "max_iterations": 1000,
+    "min_iterations": 5,
+    "time_budget_seconds_per_op": 4.0,
+    "parallel_seconds": 3.0,
+    "parallel_repeats": 3,
+    "schemes": [
+      {
+        "name": "ECDSA-secp256k1",
+        "backend": "coincurve",
+        "family": "Classical"
+      },
+      {
+        "name": "Ed25519",
+        "backend": "cryptography",
+        "family": "Classical"
+      },
+      {
+        "name": "ML-DSA-44",
+        "backend": "oqs",
+        "family": "ML-DSA (FIPS 204)"
+      },
+      {
+        "name": "ML-DSA-65",
+        "backend": "oqs",
+        "family": "ML-DSA (FIPS 204)"
+      },
+      {
+        "name": "ML-DSA-87",
+        "backend": "oqs",
+        "family": "ML-DSA (FIPS 204)"
+      },
+      {
+        "name": "Falcon-512",
+        "backend": "oqs",
+        "family": "Falcon / FN-DSA"
+      },
+      {
+        "name": "Falcon-padded-512",
+        "backend": "oqs",
+        "family": "Falcon / FN-DSA"
+      },
+      {
+        "name": "Falcon-1024",
+        "backend": "oqs",
+        "family": "Falcon / FN-DSA"
+      },
+      {
+        "name": "SLH_DSA_PURE_SHA2_128S",
+        "label": "SLH-DSA-128s",
+        "backend": "oqs",
+        "family": "SLH-DSA (FIPS 205)"
+      },
+      {
+        "name": "SLH_DSA_PURE_SHA2_128F",
+        "label": "SLH-DSA-128f",
+        "backend": "oqs",
+        "family": "SLH-DSA (FIPS 205)"
+      },
+      {
+        "name": "MAYO-1",
+        "backend": "oqs",
+        "family": "NIST additional, round 3"
+      },
+      {
+        "name": "MAYO-2",
+        "backend": "oqs",
+        "family": "NIST additional, round 3"
+      },
+      {
+        "name": "SNOVA_24_5_4",
+        "label": "SNOVA-24-5-4",
+        "backend": "oqs",
+        "family": "NIST additional, round 3"
+      },
+      {
+        "name": "OV-Is-pkc",
+        "label": "UOV-Is-pkc",
+        "backend": "oqs",
+        "family": "NIST additional, round 3"
+      },
+      {
+        "name": "cross-rsdp-128-small",
+        "label": "CROSS-128-small",
+        "backend": "oqs",
+        "family": "NIST additional, not in round 3"
+      },
+      {
+        "name": "XMSS-SHA2_10_256",
+        "label": "XMSS-10-256",
+        "backend": "oqs_stateful",
+        "family": "Stateful hash-based (SP 800-208)"
+      }
+    ],
+    "hybrids": [
+      [
+        "ECDSA-secp256k1",
+        "ML-DSA-44"
+      ],
+      [
+        "ECDSA-secp256k1",
+        "Falcon-512"
+      ],
+      [
+        "ECDSA-secp256k1",
+        "MAYO-2"
+      ]
+    ]
+  },
+  "utxo_chain": {
+    "_comment": "Bitcoin-like chain. Block weight limit 4,000,000 and weight = 3 x base size + total size (BIP-141). PQ outputs commit to a 32-byte hash (P2WSH-style script hash; BIP-360 P2MR likewise commits to a 32-byte Merkle root), so the public key is revealed in the witness when spent. A P2MR control block (Merkle path) is not modelled.",
+    "name": "Bitcoin-like (SegWit, 4 MWU)",
+    "block_weight_limit": 4000000,
+    "block_interval_s": 600,
+    "witness_discount": true,
+    "tx_shapes": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        5,
+        2
+      ]
+    ],
+    "headline_shape": [
+      2,
+      2
+    ],
+    "observed_tx_per_day": 534000,
+    "observed_avg_inputs_per_tx": 2,
+    "_observed_comment": "Bitcoin: 533,890 tx/day average for 1 Jan to 5 Jul 2026 (Blockchair data, reported by Bitcoin.com News, 5 Jul 2026: https://news.bitcoin.com/bitcoin-transactions-per-day-rebound-in-2026-reaching-third-busiest-day-ever/).",
+    "history_years": 15
+  },
+  "account_chain": {
+    "_comment": "Ethereum-like chain. Gas limit 60M on mainnet since 25 Nov 2025, still 60M in Oct 2026 (stake.fish, 29 Oct 2026); Glamsterdam may raise it in early 2027, which changes absolute TPS but not TPS relative to ECDSA. Calldata at the EIP-7623 floor: 10 gas/token, 4 tokens per non-zero byte = 40 gas/byte. Verify gas: Falcon 3000 = EIP-8052 draft (1000 hash-to-point + 2000 core); ML-DSA-65 17000 and ML-DSA-87 27000 = EIP-8051 draft; ML-DSA-44 has no EIP-8051 price, so the ML-DSA-65 price is used as an upper bound; all other schemes have no proposed precompile and 3000 is an ASSUMPTION.",
+    "name": "Ethereum-like (60M gas, 12 s)",
+    "block_gas_limit": 60000000,
+    "block_interval_s": 12,
+    "base_tx_gas": 21000,
+    "base_tx_bytes": 110,
+    "calldata_gas_per_byte": 40,
+    "verify_gas_default": 3000,
+    "verify_gas_overrides": {
+      "ECDSA-secp256k1": 0,
+      "ML-DSA-44": 17000,
+      "ML-DSA-65": 17000,
+      "ML-DSA-87": 27000,
+      "Falcon-512": 3000,
+      "Falcon-padded-512": 3000,
+      "Falcon-1024": 3000
+    },
+    "txs_per_registered_key": 10,
+    "observed_tx_per_day": 2160000,
+    "_observed_comment": "Ethereum L1: 2.16M tx/day average in 2026 (Crypto Briefing, 9 Nov 2026: https://cryptobriefing.com/ethereum-mainnet-record-daily-transactions-2026/). Check against etherscan.io/chart/tx before submission."
+  },
+  "node_profiles": {
+    "_comment": "Bandwidth in Mbit/s (download). DRC fixed broadband median 42.52 down / 9.69 up, 140 ms latency, Ookla Speedtest Global Index, October 2026 (https://www.speedtest.net/global-index/democratic-republic-of-the-congo, accessed 17 Dec 2026; mobile shown as N/A). The 2, 10 and 200 Mbit/s rows are scenario values. Data price: USD 0.62 per GB for DRC, Broadband Genie Global Mobile Data Price League 2026 (prices collected 6-10 Jul 2026): https://www.broadband.co.uk/mobile-data-price-league",
+    "bandwidth_mbps": {
+      "Constrained mobile (2 Mbps)": 2,
+      "Typical mobile (10 Mbps)": 10,
+      "DRC fixed median (42.5 Mbps)": 42.52,
+      "Fast fixed (200 Mbps)": 200
+    },
+    "upload_mbps_for_relay": 9.69,
+    "data_price_usd_per_gb": 0.62,
+    "relay_overhead_factor": 2.0
+  }
+}

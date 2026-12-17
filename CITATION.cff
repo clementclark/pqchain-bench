@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this kit or its data, please cite it as below."
+title: "pqchain-bench: post-quantum signatures and the cost of running a blockchain full node"
+authors:
+  - family-names: "Amisi Fataki"
+    given-names: "Clement"
+  - family-names: "Kasengedia Motumbe"
+    given-names: "Pierre"
+date-released: 2026-12-17
+version: "1.0.0"
+license: MIT
+repository-code: "https://github.com/clementclark/pqchain-bench"

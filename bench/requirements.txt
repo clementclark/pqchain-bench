@@ -1,0 +1,5 @@
+liboqs-python==0.16.0.2
+coincurve>=21
+cryptography>=44
+matplotlib>=3.8
+psutil>=5.9

@@ -1,0 +1,39 @@
+scheme,family,key_mode,tx_bytes,gas_per_tx,tx_per_block,tps,tps_vs_ecdsa
+ECDSA-secp256k1,Classical,pk_in_every_tx,175,21000,2857,238.1,1.0
+Ed25519,Classical,pk_in_every_tx,206.0,27840,2155,179.6,0.754
+ML-DSA-44,ML-DSA (FIPS 204),pk_in_every_tx,3842.0,187280,320,26.7,0.112
+ML-DSA-65,ML-DSA (FIPS 204),pk_in_every_tx,5371.0,248440,241,20.1,0.084
+ML-DSA-87,ML-DSA (FIPS 204),pk_in_every_tx,7329.0,336760,178,14.8,0.062
+Falcon-512,Falcon / FN-DSA,pk_in_every_tx,1662.1,86084,696,58.0,0.244
+Falcon-padded-512,Falcon / FN-DSA,pk_in_every_tx,1673.0,86520,693,57.8,0.243
+Falcon-1024,Falcon / FN-DSA,pk_in_every_tx,3173.8,146552,409,34.1,0.143
+SLH-DSA-128s,SLH-DSA (FIPS 205),pk_in_every_tx,7998.0,339520,176,14.7,0.062
+SLH-DSA-128f,SLH-DSA (FIPS 205),pk_in_every_tx,17230.0,708800,84,7.0,0.029
+MAYO-1,"NIST additional, round 3",pk_in_every_tx,1984.0,98960,606,50.5,0.212
+MAYO-2,"NIST additional, round 3",pk_in_every_tx,5208.0,227920,263,21.9,0.092
+SNOVA-24-5-4,"NIST additional, round 3",pk_in_every_tx,1374.0,74560,804,67.0,0.281
+UOV-Is-pkc,"NIST additional, round 3",pk_in_every_tx,66782.0,2690880,22,1.8,0.008
+CROSS-128-small,"NIST additional, not in round 3",pk_in_every_tx,12619.0,524360,114,9.5,0.04
+XMSS-10-256,Stateful hash-based (SP 800-208),pk_in_every_tx,2678.0,126720,473,39.4,0.165
+ECDSA-secp256k1+ML-DSA-44,Hybrid (classical + PQ),pk_in_every_tx,3912.5,190100,315,26.2,0.11
+ECDSA-secp256k1+Falcon-512,Hybrid (classical + PQ),pk_in_every_tx,1732.6,88904,674,56.2,0.236
+ECDSA-secp256k1+MAYO-2,Hybrid (classical + PQ),pk_in_every_tx,5278.5,230740,260,21.7,0.091
+ECDSA-secp256k1,Classical,pk_registered_once,175,21000,2857,238.1,1.0
+Ed25519,Classical,pk_registered_once,177.2,26688,2248,187.3,0.787
+ML-DSA-44,ML-DSA (FIPS 204),pk_registered_once,2661.2,140048,428,35.7,0.15
+ML-DSA-65,ML-DSA (FIPS 204),pk_registered_once,3614.2,178168,336,28.0,0.118
+ML-DSA-87,ML-DSA (FIPS 204),pk_registered_once,4996.2,243448,246,20.5,0.086
+Falcon-512,Falcon / FN-DSA,pk_registered_once,854.8,53792,1115,92.9,0.39
+Falcon-padded-512,Falcon / FN-DSA,pk_registered_once,865.7,54228,1106,92.2,0.387
+Falcon-1024,Falcon / FN-DSA,pk_registered_once,1560.1,82004,731,60.9,0.256
+SLH-DSA-128s,SLH-DSA (FIPS 205),pk_registered_once,7969.2,338368,177,14.8,0.062
+SLH-DSA-128f,SLH-DSA (FIPS 205),pk_registered_once,17201.2,707648,84,7.0,0.029
+MAYO-1,"NIST additional, round 3",pk_registered_once,706.0,47840,1254,104.5,0.439
+MAYO-2,"NIST additional, round 3",pk_registered_once,787.2,51088,1174,97.8,0.411
+SNOVA-24-5-4,"NIST additional, round 3",pk_registered_once,459.6,37984,1579,131.6,0.553
+UOV-Is-pkc,"NIST additional, round 3",pk_registered_once,6863.6,294144,203,16.9,0.071
+CROSS-128-small,"NIST additional, not in round 3",pk_registered_once,12549.7,521588,115,9.6,0.04
+XMSS-10-256,Stateful hash-based (SP 800-208),pk_registered_once,2616.8,124272,482,40.2,0.169
+ECDSA-secp256k1+ML-DSA-44,Hybrid (classical + PQ),pk_registered_once,2731.7,142868,419,34.9,0.147
+ECDSA-secp256k1+Falcon-512,Hybrid (classical + PQ),pk_registered_once,925.3,56612,1059,88.2,0.37
+ECDSA-secp256k1+MAYO-2,Hybrid (classical + PQ),pk_registered_once,857.7,53908,1113,92.8,0.39

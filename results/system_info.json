@@ -1,0 +1,19 @@
+{
+  "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "machine": "x86_64",
+  "processor": "",
+  "python": "3.12.16",
+  "logical_cpus": 8,
+  "in_docker": false,
+  "ram_gb": 7.6,
+  "physical_cpus": 4,
+  "cpu_max_mhz": 0.0,
+  "cpu_model": "11th Gen Intel(R) Core(TM) i7-1185G7 @ 3.00GHz",
+  "liboqs_version": "0.16.0",
+  "liboqs_python_version": "0.16.0.2",
+  "coincurve_version": "21.0.0",
+  "cryptography_version": "51.0.1",
+  "quick_mode": false,
+  "started_utc": "2026-12-17T11:48:10Z",
+  "finished_utc": "2026-12-17T12:07:26Z"
+}

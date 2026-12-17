@@ -1,0 +1,298 @@
+\documentclass[conference]{IEEEtran}
+% ---------------------------------------------------------------------------
+% Build: pdflatex main && pdflatex main
+% For double-blind venues set \blindtrue below (author block becomes anonymous).
+% Every number in Tables I-III is generated from results_final/*.csv by
+% make_tables.py; do not edit those tables by hand.
+% ---------------------------------------------------------------------------
+\newif\ifblind
+\blindfalse
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\newcommand{\us}{\,\textmu s}
+
+\begin{document}
+
+\title{Who Can Still Run a Node? Post-Quantum Transaction Signatures and Full-Node Costs in Bandwidth-Constrained Regions}
+
+\ifblind
+\author{\IEEEauthorblockN{Anonymous Author(s)}\IEEEauthorblockA{Submission under double-blind review}}
+\else
+\author{\IEEEauthorblockN{Clement Amisi Fataki\IEEEauthorrefmark{1}\IEEEauthorrefmark{2}\IEEEauthorrefmark{3} and
+Pierre Kasengedia Motumbe\IEEEauthorrefmark{1}\IEEEauthorrefmark{2}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Department of Mathematics, Statistics and Computer Science, Faculty of Science and Technology,\\
+University of Kinshasa, Kinshasa, Democratic Republic of the Congo}
+\IEEEauthorblockA{\IEEEauthorrefmark{2}Congolese Institute for Cybersecurity Research and Advisory (CICRA),\\
+Kinshasa, Democratic Republic of the Congo}
+\IEEEauthorblockA{\IEEEauthorrefmark{3}Corresponding author: {[email address]}}}
+\fi
+
+\maketitle
+
+\begin{abstract}
+Public blockchains authenticate transactions with elliptic-curve signatures that a large quantum computer could forge, and replacing them with post-quantum (PQ) schemes multiplies the bytes every full node must download, store and relay. Earlier studies measured signing speed and projected ledger growth; we ask instead what the switch costs the people who run nodes on slow and metered connections. We benchmark 16 signature schemes on a commodity laptop, covering the NIST standards ML-DSA, SLH-DSA and Falcon, the round-3 additional candidates MAYO, SNOVA and UOV, CROSS and stateful XMSS, plus three classical-PQ hybrids. A byte-level transaction model for a Bitcoin-like UTXO chain and a gas model for an Ethereum-like account chain turn these measurements into throughput, ledger growth, monthly data cost at the measured mobile-data price of the Democratic Republic of the Congo (DRC), and initial synchronisation time. Three findings stand out. First, verification time is not the obstacle: every lattice and multivariate scheme verifies within about twice the time of ECDSA, and some verify twice as fast. Second, bytes are: at the current Bitcoin transaction rate a Falcon-512 node would move about 107\,GB a month instead of 12\,GB, and a new node on a 2\,Mbit/s link would need well over a year to download 15 years of history. Third, the best scheme depends on key handling: when keys travel with every spend Falcon-512 and SNOVA lead, but when keys are registered once SNOVA and MAYO overtake Falcon. The benchmark kit and all data are released for reproduction.
+\end{abstract}
+
+\begin{IEEEkeywords}
+post-quantum cryptography, blockchain, digital signatures, full nodes, decentralisation, ML-DSA, Falcon, MAYO, SNOVA
+\end{IEEEkeywords}
+
+% ===========================================================================
+\section{Introduction}
+
+Bitcoin, Ethereum and most other public ledgers authorise spending with ECDSA or Schnorr signatures over elliptic curves. Shor's algorithm~\cite{shor} would let a sufficiently large quantum computer recover private keys from public keys, so both communities have started to plan a migration: Bitcoin drafts define a new output type and a schedule for retiring legacy signatures~\cite{bip360,bip361}, and Ethereum contributors have proposed verification precompiles for ML-DSA and Falcon~\cite{eip8051,eip8052} and argued for reaching PQ transactions through account abstraction~\cite{asanso-aa}.
+
+The NIST replacements are much larger than the signatures they replace. A compressed secp256k1 public key and its signature take about 100 bytes; an ML-DSA-44 key and signature take 3,732 bytes~\cite{fips204}. Several 2026 papers have measured this overhead in terms of signing time, verification time and ledger growth~\cite{mikhaiel,shishir,mallick}. What they leave open is who pays for the extra bytes. A full node downloads every block, keeps the history and forwards data to peers. In the DRC, the median fixed broadband connection measured 42.5\,Mbit/s down and 9.7\,Mbit/s up, with 140\,ms latency, in October 2026~\cite{ookla}, 4G coverage reached 57\% in 2025~\cite{gsma}, and much access is mobile and paid per gigabyte. For node operators in such settings, signature size decides whether running a node remains affordable.
+
+This paper measures that cost. We ask four questions:
+\begin{enumerate}
+\item How do standardised and candidate PQ schemes compare in size and speed on an ordinary laptop?
+\item How much throughput does a Bitcoin-like and an Ethereum-like chain lose, and does the way public keys are handled change the ranking of schemes?
+\item What does each scheme cost a full-node operator in storage, monthly data, block download time and initial synchronisation, at DRC prices and bandwidths?
+\item Which scheme and key-handling combination keeps a node affordable?
+\end{enumerate}
+
+Our contributions are: (i) an open, reproducible benchmark of 16 schemes and 3 hybrids on commodity hardware that includes the NIST round-3 additional candidates MAYO, SNOVA and UOV~\cite{nist-r3}; (ii) a serialisation-level size model for SegWit-style transactions with 1, 2 and 5 inputs and a gas model that uses the EIP-7623 calldata floor~\cite{eip7623} and the draft precompile prices~\cite{eip8051,eip8052}; (iii) evidence that key handling reverses the ranking of schemes; and (iv) a node-cost model that expresses signature size as monthly data cost at a measured DRC price and as days of initial synchronisation at regional bandwidths.
+
+% ===========================================================================
+\section{Background}
+
+\subsection{Post-quantum signature families}
+NIST has standardised the lattice scheme ML-DSA (FIPS~204)~\cite{fips204} and the stateless hash-based scheme SLH-DSA (FIPS~205)~\cite{fips205}, and has recommended the stateful hash-based schemes LMS and XMSS (SP~800-208)~\cite{sp800208}. A further lattice standard, FN-DSA, based on Falcon, was still awaiting publication of its draft as FIPS~206 at the time of writing~\cite{fips206-status}. To obtain schemes with shorter signatures, NIST runs an additional signature process; in May 2026 it advanced nine candidates to a third round, among them the multivariate schemes MAYO, SNOVA and UOV, while CROSS did not advance~\cite{nist-r3}. Multivariate schemes have short signatures but large public keys, the opposite trade-off to hash-based schemes. Stateful schemes such as XMSS are compact but allow only a fixed number of signatures per key and require the signer to track state.
+
+\subsection{What a full node pays for}
+A UTXO chain such as Bitcoin caps each block at 4,000,000 weight units, where weight is three times the non-witness size plus the total size~\cite{bip141}; signatures and keys sit in the cheaper witness part. An output usually commits to a hash, and the public key is revealed only when the output is spent, so every spend carries both a key and a signature. In an account chain such as Ethereum, a transaction pays a base cost of 21,000 gas plus calldata; since EIP-7623, data-heavy transactions pay at least 10 gas per token, which is 40 gas per non-zero byte~\cite{eip7623}. A full node in either design must download each block, check its signatures, store it and relay it, and a new node must download and verify the whole history before it can validate new blocks.
+
+% ===========================================================================
+\section{Related Work}
+
+Mikhaiel and Ghadafi~\cite{mikhaiel} benchmark ECDSA, ML-DSA, Falcon, SLH-DSA-128s and six ECDSA hybrids on a laptop and project how much larger five real ledgers would have been with PQ signatures. Shishir~\cite{shishir} compares Dilithium2, Falcon-512 and SPHINCS+ with ECDSA and derives throughput from verification time. Both stop at the ledger; neither considers bandwidth, data cost or initial synchronisation, and neither includes the additional-round candidates. The systematisation by Mallick et~al.~\cite{mallick} surveys quantum exposure across seven layer-one chains and models how larger signatures reduce throughput under fixed limits and how larger blocks affect propagation; our work complements it with per-scheme measurements and a regional cost model. Finlow-Bates et~al.~\cite{finlow} argue that PQ signatures would multiply storage, bandwidth and validation for every node and propose a hash-based commit-reveal design instead; we quantify that burden for the NIST schemes. Sie~\cite{sie} prices PQ authentication of IoT data on Ethereum under the calldata floor and shows the floor, not verification, dominates; we reach the same conclusion for ordinary transfers. Marchsreiter~\cite{marchsreiter} studies PQ signatures and public-key recovery on embedded devices, and Fukuda et~al.~\cite{fukuda} analyse the technical and economic obstacles to migration. Ethereum research posts discuss Falcon as a transaction signature and the account-abstraction path~\cite{asanso-falcon,asanso-aa}.
+
+% ===========================================================================
+\section{Method}
+
+\subsection{Benchmark}
+All schemes run through liboqs 0.16.0~\cite{liboqs} via liboqs-python 0.16.0.2, except ECDSA (coincurve 21.0.0) and Ed25519 (cryptography 51.0.1). Each operation signs or verifies a 32-byte message, standing in for a transaction digest, and is timed up to 1,000 times; we report the median. Verification includes parsing the public key, as a node must. A second test measures verification throughput on 1, 2, 4 and 8 worker processes, each running for three 3-second windows after a 0.5-second warm-up; we report the median window. XMSS keys allow 1,023 signatures, so XMSS is signed with a single key. The machine is an Intel Core i7-1185G7 laptop (4 cores, 8 threads, 3.0\,GHz) running Windows~11 in its best-performance power mode on mains power, with the benchmark inside WSL2 Ubuntu (7.6\,GB of the 16\,GB RAM visible) and Python 3.12.16. The run took place on 17 December 2026.
+
+\subsection{Transaction and chain models}
+\emph{UTXO chain.} We serialise SegWit-style transactions: 41 bytes per input, 9 bytes plus the output script per output, and a witness holding each input's signature (plus a one-byte sighash flag) and public key. ECDSA uses a pay-to-witness-public-key-hash output (22-byte script, 33-byte key in the witness). Ed25519 is treated like a Taproot key-path spend, with the key in a 34-byte output and only the 64-byte signature in the witness. PQ outputs commit to a 32-byte hash, as in pay-to-witness-script-hash, so the full key is revealed on spending. BIP-360 now defines a pay-to-Merkle-root output that also commits to 32 bytes~\cite{bip360}; we do not model its Merkle path. Hybrids carry both signatures and both keys and are verified twice. Blocks hold 4,000,000 weight units every 600\,s.
+
+\emph{Account chain.} ECDSA keeps Ethereum's 65-byte recoverable signature. Every other scheme adds its signature, and optionally its key, to calldata at 40 gas per byte, plus a verification charge: 3,000 gas for Falcon (EIP-8052~\cite{eip8052}), 17,000 for ML-DSA-65 and 27,000 for ML-DSA-87 (EIP-8051~\cite{eip8051}). EIP-8051 lists no price for ML-DSA-44, so we use the ML-DSA-65 price as an upper bound; for schemes without a proposal we assume 3,000 gas. We model two key modes: the key is sent with every transaction, or it is registered once and its cost is spread over ten transactions. Blocks hold 60 million gas every 12\,s, the mainnet limit since November 2025~\cite{theblock-60m,stakefish}.
+
+\subsection{Node-cost model}
+For each scheme we compute, at the current transaction rate, the block size, ledger growth per year and data per month. Data per month doubles the downloaded volume to account for uploading to peers and protocol overhead; this factor is our assumption and scales the results linearly. We price data at USD~0.62 per GB, the DRC average in a survey of mobile plans collected in July 2026~\cite{bbgenie}. Bandwidth profiles are 2 and 10\,Mbit/s (mobile scenarios; the index reports no mobile median for the DRC~\cite{ookla}), 42.5\,Mbit/s (DRC fixed median, October 2026~\cite{ookla}) and 200\,Mbit/s (fast fixed); upload is set to the DRC fixed median of 9.7\,Mbit/s~\cite{ookla}. Current demand is 534,000 transactions per day for Bitcoin, the 2026 average to early July~\cite{btc-tx}, and 2.16 million for Ethereum, the 2026 average~\cite{eth-tx}; Bitcoin transactions are modelled as 2-input, 2-output. Initial synchronisation is the time to download and verify 15 years of history at today's rate, a counterfactual that isolates the effect of signature size. Table~\ref{tab:params} lists all parameters.
+
+\begin{table}[t]
+\centering
+\caption{Model parameters and their sources}
+\label{tab:params}
+\footnotesize
+\begin{tabular}{@{}lll@{}}
+\toprule
+Parameter & Value & Source \\
+\midrule
+UTXO block weight limit & 4,000,000 WU & \cite{bip141} \\
+UTXO block interval & 600\,s & protocol \\
+Bitcoin tx/day & 534,000 & \cite{btc-tx} \\
+Account block gas limit & 60M & \cite{theblock-60m,stakefish} \\
+Account block interval & 12\,s & protocol \\
+Ethereum tx/day & 2.16M & \cite{eth-tx} \\
+Calldata floor & 40 gas/byte & \cite{eip7623} \\
+Verify gas Falcon/ML-DSA & 3k / 17k--27k & \cite{eip8052,eip8051} \\
+Verify gas, other PQ & 3k & assumption \\
+Key reuse (registered) & 10 tx & assumption \\
+DRC data price & USD 0.62/GB & \cite{bbgenie} \\
+DRC fixed down/up & 42.5/9.7 Mbit/s & \cite{ookla} \\
+Relay/overhead factor & 2$\times$ & assumption \\
+History for sync & 15 years & assumption \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ===========================================================================
+\section{Results}
+
+\begin{table}[t]
+\centering
+\caption{Sizes and timings on the test laptop (median). Family: C classical, L lattice, H stateless hash, M multivariate (round~3), K code-based, S stateful hash. Par.: best verifications per second across 1--8 processes.}
+\label{tab:bench}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lccrrrrr@{}}
+\toprule
+& & & pk & sig & sign & verify & Par. \\
+Scheme & Fam. & Lvl & (B) & (B) & (\textmu s) & (\textmu s) & (k/s) \\
+\midrule
+\csname @@input\endcsname tab_bench.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Size and speed}
+Table~\ref{tab:bench} shows that PQ verification is cheap. ML-DSA-44 (15.1\us) and MAYO-2 (16.4\us) verify about twice as fast as ECDSA (33.4\us), and Falcon-512 (38.4\us) is close to it. Only the hash-based schemes and CROSS take hundreds of microseconds. Signing is slower for most PQ schemes, and SLH-DSA-128s needs over half a second per signature, but signing happens once in a wallet, not on every node. Sizes span three orders of magnitude: Falcon-512 needs 1,552 bytes for key plus signature, SNOVA-24-5-4 1,264, ML-DSA-44 3,732 and SLH-DSA-128s 7,888, against about 100 for ECDSA. The multivariate schemes have the shortest signatures (96 to 454 bytes) but keys of 1 to 67\,kB.
+
+\subsection{Throughput}
+\begin{table}[t]
+\centering
+\caption{Transaction size and throughput relative to ECDSA at unchanged block limits. vB: virtual bytes of a 2-in/2-out UTXO transaction. Gas: account transaction with the key in every transaction.}
+\label{tab:cap}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{UTXO chain} & \multicolumn{3}{c}{Account chain} \\
+\cmidrule(lr){2-5}\cmidrule(l){6-8}
+Scheme & vB & 1-in & 2-in & 5-in & gas & key/tx & reg. \\
+\midrule
+\csname @@input\endcsname tab_capacity.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figs/fig3_throughput.pdf}
+\caption{Throughput relative to ECDSA at the same block limit for a 2-input UTXO transaction and for account transactions with the key in every transaction or registered once.}
+\label{fig:tps}
+\end{figure*}
+
+If block limits stay as they are, every PQ scheme cuts throughput sharply (Table~\ref{tab:cap}, Fig.~\ref{fig:tps}). On the UTXO chain, a 2-input transaction grows from 208 virtual bytes with ECDSA to 958 with Falcon-512 and 2,048 with ML-DSA-44, so the chain carries 22\% and 10\% of its ECDSA throughput. The loss grows with the number of inputs, because each input adds a key and a signature while the rest of the transaction stays fixed: Falcon-512 keeps 27\% for one input and 18\% for five. Hybrids cost little beyond their PQ part; ECDSA+Falcon-512 keeps 21\% against 22\% for Falcon-512 alone.
+
+Key handling reorders the schemes. When the key travels with every spend, as in UTXO outputs and in account transactions without a key registry, small keys win: SNOVA-24-5-4 (0.26 on the UTXO chain) and Falcon-512 (0.22) lead, and MAYO-2 with its 4.9\,kB key falls to 0.08. When keys are registered once, only the signature is paid per transaction, and the short-signature multivariate schemes move ahead: SNOVA-24-5-4 keeps 55\% of ECDSA throughput, MAYO-1 44\% and MAYO-2 41\%, against 39\% for Falcon-512 and 15\% for ML-DSA-44. On the account chain the calldata floor dominates: an ML-DSA-44 transaction carrying its key needs about 187,000 gas, of which 17,000 is verification.
+
+\subsection{What a full node pays}
+\begin{table}[t]
+\centering
+\caption{UTXO full node at today's Bitcoin transaction rate (limit raised to carry it). Block in MB; storage in GB/year; data in GB/month incl.\ relay; USD/month at USD~0.62/GB; DL\%: share of the 600\,s interval spent downloading a block at 2\,Mbit/s; sync: days to download 15 years at 2 and 42.5\,Mbit/s; verify: hours to check 15 years at the best multi-core rate.}
+\label{tab:node}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+Scheme & Block & Stor. & Data & USD & DL\% & \multicolumn{2}{c}{Sync (d)} & Verify \\
+& MB & GB/y & GB/m & /m & 2M & 2M & 42M & (h) \\
+\midrule
+\csname @@input\endcsname tab_node.tex 
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figs/fig4_node_costs_utxo.pdf}
+\caption{Ledger growth and monthly node data cost on the UTXO chain at today's transaction rate, at the DRC mobile data price (log scales).}
+\label{fig:node}
+\end{figure*}
+
+A chain that kept its block limit would lose most of its capacity; a chain that raised the limit to keep serving today's demand would pass the cost to node operators. Table~\ref{tab:node} and Fig.~\ref{fig:node} quantify the second option. At 534,000 transactions per day, an ECDSA node stores 72\,GB a year and moves about 12\,GB a month, USD~7.50 at DRC prices. With Falcon-512 the same node stores 644\,GB a year and moves 107\,GB a month (USD~67), with SNOVA-24-5-4 88\,GB (USD~55), and with ML-DSA-44 249\,GB (USD~154). Blocks grow from 1.4\,MB to 12.2\,MB for Falcon-512 and 28.4\,MB for ML-DSA-44; on a 2\,Mbit/s link, downloading one block then takes 8\% and 19\% of the block interval instead of 1\%.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{figs/fig5_initial_sync.pdf}
+\caption{Days needed to download 15 years of UTXO history at today's transaction rate, by link speed (log scales).}
+\label{fig:sync}
+\end{figure}
+
+Initial synchronisation shows the barrier most clearly (Fig.~\ref{fig:sync}). Downloading 15 years of an ECDSA chain at today's rate would take 50 days on a 2\,Mbit/s link and 2 days at the DRC fixed median. With Falcon-512 these become 447 and 21 days; with ML-DSA-44, 1,038 and 49 days. Verifying the same history is not the constraint: it takes about 20 hours for both ECDSA and Falcon-512 and 14 hours for ML-DSA-44 at the laptop's best multi-core rate. Only the hash-based schemes change this picture, at 324 hours for SLH-DSA-128s and 691 for XMSS.
+
+On the account chain the same pattern holds. With keys registered once, a node would move about 23\,GB a month with ECDSA, 112\,GB with Falcon-512, 60\,GB with SNOVA-24-5-4 and 350\,GB with ML-DSA-44.
+
+% ===========================================================================
+\section{Discussion}
+
+\emph{Bytes, not CPU, decide who can run a node.} At today's transaction rates, verifying signatures uses less than 0.2\% of one laptop core for every lattice and multivariate scheme on either chain, and at most 3.8\% for the slowest hash-based scheme. The cost that grows is data, and in regions where data is metered that cost falls directly on the node operator. A tenfold increase in monthly volume turns a node that costs a few dollars a month into one that costs tens of dollars, before any hardware or electricity.
+
+\emph{The choice of scheme should follow key handling.} Designs that reveal a fresh key with each spend, which is good practice in UTXO chains, favour Falcon-512 and SNOVA. Designs that register a key once, as account abstraction allows, favour the short signatures of MAYO and SNOVA. Because MAYO, SNOVA and UOV are still round-3 candidates, a protocol that wants their sizes today would take on standardisation risk; Falcon-512 is the safer compact choice once FIPS~206 is published.
+
+\emph{Mitigations.} Several techniques reduce the burden but were outside our model: pruning old witness data, which lets nodes discard signatures after validation; starting from a trusted snapshot rather than verifying all history; public-key recovery, which Marchsreiter reports can shrink Falcon transactions by up to 17\%~\cite{marchsreiter}; signature aggregation; and hash-based commit-reveal designs~\cite{finlow}. Each trades some independence of validation for lower cost, which is the decentralisation question this paper raises.
+
+% ===========================================================================
+\section{Limitations}
+
+Timings come from one laptop through Python bindings under WSL2, which add a few microseconds per call and matter only for the fastest schemes; byte-based results do not depend on the machine. Throughput stops improving beyond four processes because eight threads share four physical cores, and ML-DSA-87 single-core throughput varied between repeats. Falcon was measured with the liboqs implementation, not final FN-DSA, and the round-3 candidates may change parameters. The account model treats every transaction as a simple transfer, and three model inputs are assumptions (Table~\ref{tab:params}). Transaction rates come from news reports of chain data rather than from the chains directly. The 15-year history is counterfactual and ignores that past demand was lower. We do not simulate a peer-to-peer network.
+
+% ===========================================================================
+\section{Conclusion}
+
+Moving blockchain transactions to post-quantum signatures does not strain the processors of full nodes; it strains their connections. At DRC data prices and bandwidths, the most compact standardised option, Falcon-512, would raise a Bitcoin-like node's monthly data bill about ninefold and stretch initial synchronisation on a mobile link beyond a year, while ML-DSA-44 would roughly double those figures again. Protocol designers who care about who can validate the chain should weigh signature and key size first, match the scheme to how keys are handled, and pair the migration with pruning or aggregation. Our benchmark kit and data allow these numbers to be recomputed for other regions, prices and chains.
+
+\section*{Acknowledgment}
+% IEEE policy requires disclosure of AI-generated content in the acknowledgments. Adjust to reflect how the final text was produced.
+The authors used an AI assistant (Claude, Anthropic) to help build the benchmark kit and to draft parts of the text; all content was reviewed and edited by the authors, who take responsibility for it.
+
+\section*{Data Availability}
+The benchmark kit, configuration, raw measurements and figure scripts are available at \url{https://github.com/clementclark/pqchain-bench}.
+
+% ===========================================================================
+\begin{thebibliography}{99}
+\footnotesize
+
+\bibitem{shor} P.~W. Shor, ``Polynomial-time algorithms for prime factorization and discrete logarithms on a quantum computer,'' \emph{SIAM J. Comput.}, vol.~26, no.~5, pp.~1484--1509, 1997.
+
+\bibitem{fips204} National Institute of Standards and Technology, ``Module-Lattice-Based Digital Signature Standard,'' FIPS~204, Aug. 2024, doi:10.6028/NIST.FIPS.204.
+
+\bibitem{fips205} National Institute of Standards and Technology, ``Stateless Hash-Based Digital Signature Standard,'' FIPS~205, Aug. 2024, doi:10.6028/NIST.FIPS.205.
+
+\bibitem{sp800208} D.~Cooper, D.~Apon, Q.~Dang, M.~Davidson, M.~Dworkin, and C.~Miller, ``Recommendation for Stateful Hash-Based Signature Schemes,'' NIST SP~800-208, Oct. 2020, doi:10.6028/NIST.SP.800-208.
+
+\bibitem{fips206-status} NIST PQC forum, ``FIPS 206 Status Update,'' thread, Dec. 2025--Apr. 2026. [Online]. Available: \url{https://groups.google.com/a/list.nist.gov/g/pqc-forum/c/1HXzjlMUU6Y}
+
+\bibitem{nist-r3} National Institute of Standards and Technology, ``NIST advances 9 candidates to the 3rd round of PQC,'' news release, 14 May 2026. [Online]. Available: \url{https://csrc.nist.gov/News/2026/nist-advances-9-candidates-to-the-3rd-round-of-pqc}
+
+\bibitem{liboqs} Open Quantum Safe, ``liboqs 0.16.0,'' release, 9 Jul. 2026. [Online]. Available: \url{https://github.com/open-quantum-safe/liboqs/releases/tag/0.16.0}
+
+\bibitem{mikhaiel} A.~Mikhaiel and E.~Ghadafi, ``Evaluating post-quantum and hybrid signatures for blockchains: Performance, storage and ledger growth,'' arXiv:2611.34229, Nov. 2026.
+
+\bibitem{shishir} M.~Shishir, ``Performance and security analysis of post-quantum signature algorithms for blockchain systems,'' SSRN 7122722, Jul. 2026.
+
+\bibitem{mallick} T.~Mallick, M.~Zeldin, M.~Cenk, and C.~Nita-Rotaru, ``Quantum disruption: An SoK of how post-quantum attackers reshape blockchain security and performance,'' arXiv:2512.13333.
+
+\bibitem{finlow} K.~Finlow-Bates, M.~Jakobsson, and H.~Siadati, ``The cost of quantum resistance: A hash-based commit--reveal alternative for minimizing blockchain infrastructure overhead,'' arXiv:2605.06853, May 2026.
+
+\bibitem{sie} M.-F.~Sie, ``Post-quantum authentication of IoT data on Ethereum: Signatures, the calldata floor, and device-signed Merkle roots,'' arXiv:2611.08108, 2026.
+
+\bibitem{marchsreiter} D.~Marchsreiter, ``Towards quantum-safe blockchain: Exploration of PQC and public-key recovery on embedded systems,'' \emph{IET Blockchain}, vol.~5, no.~1, e12094, 2025.
+
+\bibitem{fukuda} K.~Fukuda, S.~Matsuo, Y.~Suga, and T.~Ito, ``The grand challenge of PQC migration: Analysis of modern blockchain and intertwined human egoisms,'' IACR ePrint 2025/1626.
+
+\bibitem{bip360} H.~Beast, E.~Heilman, and I.~Foxen Duke, ``BIP 360: Pay-to-Merkle-Root (P2MR),'' draft. [Online]. Available: \url{https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki}
+
+\bibitem{bip361} J.~Lopp \emph{et al.}, ``BIP 361: Post quantum migration and legacy signature sunset,'' draft, 2026. [Online]. Available: \url{https://github.com/bitcoin/bips/blob/master/bip-0361.mediawiki}
+
+\bibitem{bip141} E.~Lombrozo, J.~Lau, and P.~Wuille, ``BIP 141: Segregated Witness (consensus layer),'' 2015. [Online]. Available: \url{https://github.com/bitcoin/bips/blob/master/bip-0141.mediawiki}
+
+\bibitem{eip8051} R.~Dubois and S.~Masson, ``EIP-8051: Precompile for ML-DSA signature verification,'' draft, Oct. 2025. [Online]. Available: \url{https://eips.ethereum.org/EIPS/eip-8051}
+
+\bibitem{eip8052} R.~Dubois \emph{et al.}, ``EIP-8052: Precompile for Falcon support,'' draft, Oct. 2025. [Online]. Available: \url{https://eips.ethereum.org/EIPS/eip-8052}
+
+\bibitem{eip7623} ``EIP-7623: Increase calldata cost,'' final. [Online]. Available: \url{https://eips.ethereum.org/EIPS/eip-7623}
+
+\bibitem{asanso-falcon} A.~Sanso (asanso), ``Falcon as an Ethereum transaction signature: The good, the bad, and the gnarly,'' Ethereum Research, 20 Jan. 2025. [Online]. Available: \url{https://ethresear.ch/t/21512}
+
+\bibitem{asanso-aa} A.~Sanso (asanso), ``The road to post-quantum Ethereum transaction is paved with account abstraction (AA),'' Ethereum Research, 18 Feb. 2025. [Online]. Available: \url{https://ethresear.ch/t/21783}
+
+\bibitem{theblock-60m} The Block, ``Ethereum raises block gas limit to 60M as ecosystem throughput hits new records ahead of Fusaka upgrade,'' 27 Nov. 2025.
+
+\bibitem{stakefish} stake.fish, ``Ethereum gas limit: 30M to 60M, 200M in testing,'' 29 Oct. 2026. [Online]. Available: \url{https://blog.stake.fish/ethereum-gas-limit-history/}
+
+\bibitem{btc-tx} J.~Redman, ``Bitcoin transactions per day rebound in 2026, reaching third-busiest day ever,'' Bitcoin.com News (Blockchair data), 5 Jul. 2026.
+
+\bibitem{eth-tx} J.~Chen, ``Ethereum mainnet averages record 2.16M daily transactions in 2026,'' Crypto Briefing, 9 Nov. 2026.
+
+\bibitem{bbgenie} Broadband Genie, ``Global mobile data price league 2026,'' prices collected 6--10 Jul. 2026. [Online]. Available: \url{https://www.broadband.co.uk/mobile-data-price-league}
+
+\bibitem{ookla} Ookla, ``Speedtest Global Index: Democratic Republic of the Congo,'' Oct. 2026, accessed 17 Dec. 2026. [Online]. Available: \url{https://www.speedtest.net/global-index/democratic-republic-of-the-congo}
+
+\bibitem{gsma} GSMA, ``Driving digital transformation in the DRC: Opportunities, policy reforms and the role of mobile,'' Sep. 2025.
+
+\end{thebibliography}
+
+\end{document}
